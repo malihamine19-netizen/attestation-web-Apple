@@ -204,37 +204,28 @@ async function envoyer(donateur,association,nom,numero,contact){
   asso=await fabriquer(association,nom+' - association.pdf');
  }catch(e){ attente.info('Impossible de créer le PDF'); attente.bouton('Fermer',attente.fermer,'clair'); return; }
 
- function etapeDonateur(){
-  const p=panneau('Étape 1 sur 2 : donateur');
-  p.info('1. « Ouvrir la discussion » et envoyez le message. 2. Revenez ici, « Envoyer le PDF », choisissez WhatsApp puis le donateur (en haut de la liste).');
-  p.bouton('Ouvrir la discussion',()=>window.open('https://wa.me/'+numero+'?text='+encodeURIComponent('Assalamou alaykoum '+contact+', voici votre document ACIR.'),'_blank'));
-  p.bouton('Envoyer le PDF',()=>partager(don,p));
-  p.bouton('Étape suivante',etapeDrive,'or');
+ /* Drive part tout seul ; il reste un appui pour WhatsApp (imposé par l'iPhone) puis « Terminé ». */
+ async function drive(){
+  if(!reglage.get('drive-adresse').startsWith('https://script.google.com/')||!reglage.get('drive-cle')) return reglerDrive(drive);
+  const p=panneau('Envoi en cours…');
+  let reponse;
+  try{ reponse=await deposer(asso); }catch(e){ reponse='Pas de connexion ou adresse incorrecte'; }
+  if(reponse==='OK') return donateurPret();
+  const q=panneau('Drive : envoi non effectué');
+  q.info(reponse.startsWith('<')?'Le script refuse l’accès : vérifiez son déploiement':reponse);
+  q.bouton('Réessayer',drive);
+  q.bouton('Changer le réglage',()=>reglerDrive(drive),'clair');
+  q.bouton('Annuler',q.fermer,'clair');
+ }
+ function donateurPret(){
+  const p=panneau('Envoyer à '+contact);
+  p.info('Choisissez WhatsApp, puis le donateur.');
+  p.bouton('Envoyer le PDF',async()=>{ await partager(don,p); });
+  p.bouton('Terminé, nouveau donateur',()=>{p.fermer(); window.envoiTermine();},'or');
+  p.bouton('Nouveau numéro ? Ouvrir la discussion',()=>window.open('https://wa.me/'+numero+'?text='+encodeURIComponent('Assalamou alaykoum '+contact+', voici votre document ACIR.'),'_blank'),'clair');
   p.bouton('Annuler',p.fermer,'clair');
  }
- function etapeDrive(){
-  const p=panneau('Étape 2 sur 2 : association');
-  p.info('Déposer l’exemplaire de l’association sur Google Drive.');
-  p.bouton('Envoyer sur Drive',async b=>{
-   if(!reglage.get('drive-adresse').startsWith('https://script.google.com/')||!reglage.get('drive-cle')) return reglerDrive(etapeDrive);
-   b.disabled=true; p.info('Envoi en cours…');
-   let reponse;
-   try{ reponse=await deposer(asso); }catch(e){ reponse='Pas de connexion ou adresse incorrecte'; }
-   if(reponse==='OK') return fin();
-   p.info(reponse.startsWith('<')?'Le script refuse l’accès : vérifiez son déploiement':reponse); b.disabled=false;
-  });
-  p.bouton('Réglage Drive',()=>reglerDrive(etapeDrive),'clair');
-  p.bouton('Retour au donateur',etapeDonateur,'clair');
-  p.bouton('Annuler',p.fermer,'clair');
- }
- function fin(){
-  const p=panneau('Exemplaire déposé sur Drive');
-  p.info('Le donateur a-t-il bien reçu le sien ?');
-  p.bouton('Oui, nouveau donateur',()=>{p.fermer(); window.envoiTermine();});
-  p.bouton('Non, renvoyer',etapeDonateur,'clair');
- }
- etapeDonateur();
+ attente.fermer(); drive();
 }
-
 window.Android={scan,download,envoyer};
 })();
