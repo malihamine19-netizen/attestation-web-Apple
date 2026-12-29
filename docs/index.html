@@ -1,0 +1,408 @@
+<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Attestation ACIR</title>
+<meta name="robots" content="noindex">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Attestation ACIR">
+<link rel="apple-touch-icon" href="icone.png">
+<link rel="manifest" href="manifest.webmanifest">
+<style>
+#web-panneau{position:fixed;inset:0;z-index:9;display:flex;align-items:center;justify-content:center;padding:16px;background:#0d3b4c99}
+#web-panneau>div{width:100%;max-width:420px;max-height:100%;overflow:auto;padding:18px;background:#fff;border-radius:18px}
+#web-panneau h3{margin:0 0 6px;font-size:18px}
+#web-panneau p{margin:0;font-size:14px;line-height:1.5}
+#web-panneau input{margin-top:12px}
+#att-app #web-panneau button.or{background:#c8941f}
+#att-app #web-panneau button.clair{background:#fff;color:#0d3b4c;border:2px solid #0d3b4c;box-shadow:none}
+#web-panneau button:disabled{opacity:.5}
+</style>
+</head><body>
+<div id="att-app">
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#eef6f6;color:#0d3b4c;font-family:sans-serif;-webkit-tap-highlight-color:transparent}
+#att-app header{background:#fff;text-align:center;padding:14px 16px 18px;border-bottom:5px solid #d8a42f;border-radius:0 0 24px 24px;box-shadow:0 4px 14px #0d3b4c1a}
+#att-app header img{width:230px;max-width:80%}
+#att-app .ruban{display:inline-block;background:#108a91;color:#fff;font-weight:bold;padding:7px 18px;border-radius:6px;margin:10px 0}
+#att-app h1{margin:0;font-size:30px;font-weight:900}
+#att-app h1 b{color:#d8a42f}
+#att-app header p{margin:4px 0 0;font-size:14px;color:#5b7780}
+#att-app main{max-width:560px;margin:auto;padding:16px}
+#att-app .card{background:#fff;border-radius:18px;padding:0 16px 16px;margin-bottom:16px;overflow:hidden;box-shadow:0 4px 14px #0d3b4c14}
+#att-app h2{display:flex;align-items:center;gap:10px;margin:0 -16px 6px;padding:12px 16px;background:#108a91;color:#fff;font-size:17px}
+#att-app .or h2{background:#c8941f}
+#att-app .nuit h2{background:#0d3b4c}
+#att-app h2 i{display:flex}
+#att-app svg{width:22px;height:22px;flex:none}
+#att-app label{display:block;margin-top:12px}
+#att-app label span{display:block;font-size:13px;font-weight:bold;margin-bottom:5px;color:#3f626d}
+#att-app input,#att-app select{width:100%;height:48px;padding:0 14px;font-size:16px;color:#0d3b4c;background:#f6fbfb;border:1.5px solid #cfe2e4;border-radius:12px;outline:none;font-family:inherit}
+#att-app input:focus,#att-app select:focus{border-color:#108a91;background:#fff}
+#att-app input[readonly]{background:#e4e9ea;border-color:#d3dbdd;color:#5b7780}
+#att-app .ligne{display:flex;gap:10px}
+#att-app .ligne label{flex:1;min-width:0}
+#att-app .ligne select{padding:0 6px}
+#att-app input[name=montant]{font-size:24px;font-weight:bold}
+#att-app button{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;min-height:54px;margin-top:12px;border:0;border-radius:14px;font-size:17px;font-weight:bold;color:#fff;background:#108a91;box-shadow:0 4px 10px #0d3b4c26}
+#att-app button:active{transform:scale(.98)}
+#att-app #att-pdf{background:#c8941f}
+#att-app #att-new{background:#fff;color:#0d3b4c;border:2px solid #0d3b4c;box-shadow:none}
+#att-msg:not(:empty){margin:12px 0 0;padding:10px 12px;background:#fff6df;border-left:4px solid #d8a42f;border-radius:8px;font-size:14px}
+#att-msg{margin:0}
+#att-app footer{background:#0d3b4c;color:#fff;text-align:center;padding:18px;font-size:13px;line-height:1.7}
+#att-app footer b{font-size:18px}
+#att-app [hidden]{display:none!important}
+#att-app input[type=checkbox]{width:22px;height:22px;flex:none;padding:0;margin:0;accent-color:#108a91}
+#att-app label.coche{display:flex;align-items:center;gap:10px;min-height:34px}
+#att-app label.coche em{font-style:normal;font-size:14px}
+#att-app .lots{display:grid;grid-template-columns:1fr 1fr;gap:0 10px}
+#att-app .rang{margin-top:14px;padding:0 10px 10px;border:1.5px solid #cfe2e4;border-radius:12px}
+#att-app .rang>b{display:block;margin-top:10px;color:#108a91}
+#att-app .ligne label:has(input[name=cp]){flex:0 0 96px}
+#att-app .info:empty{display:none}
+#att-app .info{margin:10px 0 0;padding:10px 12px;background:#fff6df;border-radius:8px;font-size:14px}
+#att-print{display:none}
+@media print{
+ @page{size:A4;margin:0}
+ html,body{margin:0!important;padding:0!important;background:#fff!important}
+ body>*:not(#att-print){display:none!important}
+ #att-print{display:block!important;font:11pt/1.4 Arial,sans-serif;color:#000}
+ #att-print .page{box-sizing:border-box;padding:12mm 16mm}
+ #att-print .page+.page{break-before:page;page-break-before:always}
+ #att-print .fiche{position:relative;width:210mm;height:296.7mm;overflow:hidden;-webkit-print-color-adjust:exact}
+ #att-print .fiche+.fiche{break-before:page;page-break-before:always}
+ #att-print .fiche img{position:absolute;left:0;top:0;width:210mm;height:297mm}
+ #att-print .fiche div{position:absolute;box-sizing:border-box;display:flex;align-items:center;padding:0 3pt;white-space:nowrap;overflow:hidden}
+ #att-print .fiche svg{position:absolute}
+ #att-print h1{font:bold 12.5pt/1.35 Arial,sans-serif;text-align:center;margin:10px 0 18px;color:#000}
+ #att-print p{margin:8px 0}
+ #att-print ul{margin:8px 0;padding-left:30px}
+ #att-print .box{width:45mm;height:14mm;border:1px solid #000;margin:4px 0 8px}
+ #att-print .row{display:flex;justify-content:space-between;padding:6px 30px 0;height:24mm}
+ #att-print .foot{display:flex;justify-content:space-between;align-items:flex-end;font-size:9.5pt}
+}
+</style>
+<header><img src="logo.png" alt="Masjid Sounnah"><br><span class="ruban">Nouvelle mosquée de Romans</span>
+<h1>SADAQA <b>JARIYA</b></h1><p>Attestation de participation financière</p></header>
+<main>
+<section class="card nuit"><h2>Document à remplir</h2>
+<label><select id="att-doc"><option value="att">Attestation de participation</option><option value="parr">Parrainage d’un lot</option><option value="fam">Souscription famille 550 €</option></select></label>
+</section>
+<section class="card "><h2><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8V5a2 2 0 0 1 2-2h3M16 3h3a2 2 0 0 1 2 2v3M21 16v3a2 2 0 0 1-2 2h-3M8 21H5a2 2 0 0 1-2-2v-3M7 12h10"/></svg></i>Pièce d’identité</h2>
+<button type="button" id="att-scan"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8V5a2 2 0 0 1 2-2h3M16 3h3a2 2 0 0 1 2 2v3M21 16v3a2 2 0 0 1-2 2h-3M8 21H5a2 2 0 0 1-2-2v-3M7 12h10"/></svg>Scanner la pièce</button>
+<p id="att-msg" role="status"></p>
+</section>
+<form id="att-form">
+<section class="card or"><h2><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/></svg></i>Le donateur</h2>
+<label><span>Nom</span><input name="nom" required></label>
+<label><span>Prénom</span><input name="prenom" required></label>
+<label><span>Téléphone</span><input name="tel" type="tel"></label>
+<label><span>Email</span><input name="email" type="email"></label>
+</section>
+<section class="card "><h2><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6a7 7 0 1 0 0 12M4 10h9M4 14h9"/></svg></i>La contribution</h2>
+<label><span>N° de série</span><input name="serie" readonly tabindex="-1"></label>
+<div class="ligne"><label><span>Montant (€)</span><input name="montant" type="number" inputmode="decimal" min="0.01" max="999999.99" step="0.01" required></label><label><span>Mode de paiement</span><select name="paiement" required><option value="">Choisir…</option><option>Chèque</option><option>Carte bancaire</option><option>Espèces</option><option>Virement</option></select></label></div>
+<label><span>Montant en lettres</span><input name="lettres" readonly tabindex="-1"></label>
+<label><span>Date</span><input name="date" type="date" required></label>
+</section>
+<section class="card nuit"><h2><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.5"/><path d="M2 20c0-3.5 3.5-5 7-5s7 1.500 7 5M16 5a3.500 3.500 0 0 1 0 7M18 15c2.500.5 4 2 4 5"/></svg></i>Les témoins</h2>
+<label><span>Témoin 1 (nom et prénom)</span><input name="t1"></label>
+<label><span>Témoin 2 (nom et prénom)</span><input name="t2"></label>
+</section>
+<button type="submit"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 2L11 13M22 2l-7 20-4-9-9-4z"/></svg>Envoyer</button>
+<button type="button" id="att-pdf"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7 10l5 5 5-5M4 21h16"/></svg>Télécharger le PDF</button>
+<button type="button" id="att-new"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg>Nouveau donateur</button>
+</form>
+</main>
+<footer><b>mosquee-romans.fr</b></footer>
+</div>
+
+<script src="web.js"></script>
+<script>
+(function(){
+const form=document.getElementById('att-form'), msg=document.getElementById('att-msg');
+const f=n=>form.elements[n];
+
+/* Montant en lettres */
+const U=['zéro','un','deux','trois','quatre','cinq','six','sept','huit','neuf','dix','onze','douze','treize','quatorze','quinze','seize','dix-sept','dix-huit','dix-neuf'];
+const D=['','','vingt','trente','quarante','cinquante','soixante','soixante','quatre-vingt','quatre-vingt'];
+function cent(n,fin){
+ const c=Math.floor(n/100), r=n%100; let out=[];
+ if(c) out.push((c>1?U[c]+' ':'')+'cent'+(c>1&&!r&&fin?'s':''));
+ if(r){
+  if(r<20) out.push(U[r]);
+  else{
+   let d=Math.floor(r/10), u=r%10;
+   if(d===7||d===9) u+=10;
+   let s=D[d];
+   if(!u){ if(d===8&&fin) s+='s'; }
+   else s+=((u===1||u===11)&&d<8?' et ':'-')+U[u];
+   out.push(s);
+  }
+ }
+ return out.join(' ');
+}
+function entier(n){
+ if(!n) return 'zéro';
+ const m=Math.floor(n/1000), r=n%1000; let out=[];
+ if(m) out.push((m>1?cent(m,false)+' ':'')+'mille');
+ if(r) out.push(cent(r,true));
+ return out.join(' ');
+}
+function lettres(v){
+ const t=Math.round(v*100), e=Math.floor(t/100), c=t%100;
+ let s=entier(e)+(e>1?' euros':' euro');
+ if(c) s+=' et '+entier(c)+(c>1?' centimes':' centime');
+ return s;
+}
+f('montant').addEventListener('input',()=>{const v=parseFloat(f('montant').value); f('lettres').value=(v>0&&v<1000000)?lettres(v):'';});
+
+/* Lecture de la bande <<<< */
+const clean=s=>s.replace(/</g,' ').replace(/0/g,'O').replace(/\s+/g,' ').trim();
+function parse(text){
+ const L=text.split('\n').map(l=>l.replace(/\s/g,'').toUpperCase()).filter(l=>l.length>=25);
+ for(let i=0;i<L.length;i++){
+  const l=L[i];
+  /* ancienne carte d'identité française : 2 lignes de 36 */
+  if(/^IDFRA/.test(l) && L[i+1] && /^\d{6}/.test(L[i+1]) && l.length>=33)
+   return {nom:clean(l.slice(5,30)), prenom:clean(L[i+1].slice(13,27).split('<<')[0])};
+  /* passeport */
+  if(/^P[A-Z<]/.test(l) && l.includes('<<')){
+   const p=l.slice(5).split('<<'); return {nom:clean(p[0]),prenom:clean(p[1]||'')};
+  }
+  /* nouvelle carte et titre de séjour : NOM<<PRENOM */
+  if(/^[A-Z]+(<[A-Z]+)*<<[A-Z]/.test(l)){
+   const p=l.split('<<'); return {nom:clean(p[0]),prenom:clean(p[1])};
+  }
+ }
+ return null;
+}
+document.getElementById('att-scan').addEventListener('click',()=>{ msg.textContent=''; Android.scan(); });
+/* Lecture du recto */
+const norm=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase().trim();
+/* mots imprimés sur les pièces : jamais un nom */
+const LABEL=/\b(NATIONALITE?|NATIONALITY|SEXE?|NAISS\w*|BIRTH|SIGNATURE|EXPIR\w*|EXPIRY|ALTERNATE|USAGE|CARTE|REPUBLIQUE|FRANCAISE|IDENTITY|IDENTITE|NATIONALE|TAILLE|HEIGHT|LIEU|PLACE|DATE|DOCUMENT|TITRE|SEJOUR|RESIDENCE|PERMIT|PERMIS|CONDUIRE|PASSEPORT|PASSPORT|ADRESSE|ADDRESS|DELIVRE\w*|DELIVRANCE|VALABLE|JUSQU|NATURE|REMARQUES|SALARIE|TEMPORAIRE|ZONE|TOUTE|METROPOLITAINE|TITULAIRE|SPECIMEN)\b/;
+/* nombre de lettres différentes entre deux mots (erreurs de lecture) */
+function dist(a,b){
+ let p=[...Array(b.length+1).keys()];
+ for(let i=1;i<=a.length;i++){
+  const c=[i];
+  for(let j=1;j<=b.length;j++) c[j]=Math.min(p[j]+1,c[j-1]+1,p[j-1]+(a[i-1]===b[j-1]?0:1));
+  p=c;
+ }
+ return p[b.length];
+}
+const near=(w,list)=>list.some(k=>dist(w,k)<=(k.length>=7?2:k.length>=5?1:0));
+const words=s=>norm(s).replace(/0/g,'O').split(/[^A-Z]+/).filter(Boolean);
+const isNomWord=w=>near(w,['NOM','NOMS','SURNAME']);
+const isPrenomWord=w=>near(w,['PRENOM','PRENOMS','GIVEN','FORENAME','FORENAMES']);
+const isLabelWord=w=>isNomWord(w)||isPrenomWord(w)||w==='NAME'||w==='NAMES';
+/* libellés reconnus même mal lus ou mal découpés (« VALAB LEJUSQUAU ») */
+const LONGS=['VALABLE','JUSQUAU','DELIVRANCE','NATUREDUTITRE','REMARQUES','NATIONALITE','SIGNATURE','TITULAIRE','SEJOUR','EXPIRATION','NAISSANCE','REPUBLIQUE','FRANCAISE','IDENTITE','METROPOLITAINE','TEMPORAIRE','PLURIANNUELLE'];
+function contient(texte,mot){
+ let p=Array(texte.length+1).fill(0);
+ for(let i=1;i<=mot.length;i++){
+  const c=[i];
+  for(let j=1;j<=texte.length;j++) c[j]=Math.min(p[j]+1,c[j-1]+1,p[j-1]+(mot[i-1]===texte[j-1]?0:1));
+  p=c;
+ }
+ return Math.min(...p)<=(mot.length>=9?2:mot.length>=7?1:0);
+}
+const etiquette=s=>{const w=words(s); return LABEL.test(norm(s)) || w.some(isLabelWord) || LONGS.some(k=>contient(w.join(''),k));};
+/* au moins deux lettres isolées : motif de fond de la carte, pas un nom */
+const isName=s=>/^[A-Z][A-Z' ,.\-]*[A-Z.]$/.test(norm(s)) && !etiquette(s) && norm(s).split(' ').filter(w=>w.length===1).length<2;
+/* valeur écrite sur la même ligne que le libellé */
+function after(t){
+ const i=t.indexOf(':');
+ if(i>=0){const v=t.slice(i+1).trim(); return isName(v)?v:'';}
+ const m=t.match(/^(?:pr[ée]noms?|noms?)\s*(?:\(s\))?\s+(.+)$/i);
+ if(m&&isName(m[1])) return m[1];
+ const w=t.split(/[\s\/]+/).filter(Boolean);
+ let k=w.length;
+ while(k && /^[A-ZÀ-Ü'\-]{2,}$/.test(w[k-1]) && isName(w[k-1])) k--;
+ const v=w.slice(k).join(' ');
+ return k && isName(v)?v:'';
+}
+function below(lines,l){
+ const h=l.b-l.y;
+ const dessous=lines.filter(c=>c!==l && c.y>l.y+h*0.5 && c.y-l.b<h*4 && c.x<l.r+h && c.r>l.x-h);
+ /* on ne va jamais chercher au-delà du libellé suivant */
+ const fin=Math.min(Infinity,...dessous.filter(c=>etiquette(c.t)).map(c=>c.y));
+ return dessous.filter(c=>c.y<fin && isName(c.t)).sort((a,b)=>a.y-b.y);
+}
+/* valeur à droite du libellé (ancienne carte d'identité) */
+function beside(lines,l){
+ const h=l.b-l.y;
+ return lines.filter(c=>c!==l && Math.abs((c.y+c.b)-(l.y+l.b))/2<h*0.8 && c.x>l.r-h*0.5 && c.x-l.r<h*10 && isName(c.t))
+  .sort((a,b)=>a.x-b.x);
+}
+function value(lines,l){
+ const v=after(l.t); if(v) return v;
+ const bilingue=/\/|SURNAME|GIVEN/.test(norm(l.t));
+ const c=bilingue?(below(lines,l)[0]||beside(lines,l)[0]):(beside(lines,l)[0]||below(lines,l)[0]);
+ return c?c.t:'';
+}
+/* redresse une photo penchée ou tournée */
+function redresser(lines){
+ let dx=0, dy=0;
+ for(const l of lines) if(l.p){dx+=l.p[2]-l.p[0]; dy+=l.p[3]-l.p[1];}
+ const a=Math.atan2(dy,dx), c=Math.cos(a), s=Math.sin(a);
+ return lines.map(l=>{
+  if(!l.p) return l;
+  const X=[], Y=[];
+  for(let i=0;i<8;i+=2){X.push(l.p[i]*c+l.p[i+1]*s); Y.push(l.p[i+1]*c-l.p[i]*s);}
+  return {t:l.t, x:Math.min(...X), y:Math.min(...Y), r:Math.max(...X), b:Math.max(...Y)};
+ });
+}
+/* retire les symboles de sécurité imprimés autour des noms (permis) et corrige le zéro lu à la place de O */
+const nettoyer=t=>t.replace(/([A-Za-z])0/g,'$1O').replace(/0([A-Za-z])/g,'O$1')
+ .replace(/[*^"“”«»ª°ᵃ~_|•]/g,' ').replace(/\s+/g,' ').trim()
+ .replace(/(^|[\s.])a(?=[A-ZÀ-Ü])/g,'$1').replace(/([A-ZÀ-Ü]{2})a$/,'$1');
+/* carte Vitale : aucun libellé, prénom puis nom au-dessus du numéro de sécurité sociale */
+function vitale(lines){
+ const num=lines.find(l=>/^[12]\d{12}(\d{2})?$/.test(l.t.replace(/\s/g,'')));
+ const n=lines.filter(l=>l.t===l.t.toUpperCase() && isName(l.t) && !/VITALE|ASSURANCE|MALADIE|EMISE/.test(norm(l.t)) && (!num||l.y<num.y));
+ if(!n.length) return null;
+ if(n.length>1) return {nom:n[n.length-1].t, prenom:n[n.length-2].t};
+ const w=n[0].t.split(' ');
+ return {nom:w.pop(), prenom:w.join(' ')};
+}
+function front(brut){
+ const lines=redresser(brut).map(l=>({...l, t:nettoyer(l.t)})).sort((a,b)=>a.y-b.y||a.x-b.x);
+ if(lines.some(l=>/VITALE|ASSURANCE MALADIE/.test(norm(l.t)))) return vitale(lines);
+ let nom='', prenom='';
+ const autre=l=>/USAGE|ALTERNATE/.test(norm(l.t));
+ const ln=lines.find(l=>!autre(l) && words(l.t).some(isNomWord));
+ const lp=lines.find(l=>words(l.t).some(isPrenomWord));
+ if(ln && ln===lp){ const v=below(lines,ln); nom=v[0]?v[0].t:''; prenom=v[1]?v[1].t:''; }
+ else{
+  if(ln) nom=value(lines,ln);
+  if(lp) prenom=value(lines,lp);
+ }
+ /* permis de conduire : champs 1 et 2 */
+ const permis=lines.some(l=>/PERMIS DE CONDUIRE|DRIVING/.test(norm(l.t)));
+ const num=n=>{
+  const re=new RegExp('^'+n+(permis?'(?!\\d)\\s*[.,]?':'[.]')+'\\s*(.+)$');
+  for(const l of lines){const m=l.t.match(re); if(m&&isName(m[1])) return m[1];}
+  /* numéro et nom lus séparément */
+  const seul=permis && lines.find(l=>new RegExp('^'+n+'\\s*[.,]?$').test(l.t));
+  return seul?(beside(lines,seul)[0]||{}).t||'':'';
+ };
+ nom=nom||num(1); prenom=prenom||num(2);
+ /* permis : la bande du bas « D1FRA…NOM<<9 » donne le nom de façon sûre */
+ for(const l of brut){
+  const m=l.t.replace(/«/g,'<<').replace(/\s/g,'').toUpperCase().match(/^D.FRA[0-9A-Z]*?\d([A-Z]{2,}(?:<[A-Z]+)*)<<\d/);
+  if(m) nom=m[1].replace(/</g,' ');
+ }
+ /* libellé « Nom » illisible : ligne en majuscules juste au-dessus de « Prénoms » */
+ if(!nom && lp){
+  const h=lp.b-lp.y;
+  const c=lines.filter(c=>c.b<lp.y+h*0.5 && lp.y-c.b<h*4 && c.x<lp.r+h && c.r>lp.x-h && c.t===c.t.toUpperCase() && isName(c.t)).pop();
+  if(c) nom=c.t;
+ }
+ return (nom||prenom)?{nom:nom.trim(),prenom:prenom.replace(/,/g,' ').replace(/\s+/g,' ').trim()}:null;
+}
+/* toucher le message affiche le texte lu par l'appareil (pour signaler une erreur) */
+let lu='';
+msg.onclick=()=>{ if(lu) alert(lu); };
+window.received=lines=>{
+ lu=lines.map(l=>l.t).join('\n');
+ const r=parse(lines.map(l=>l.t).join('\n').replace(/«/g,'<<'))||front(lines);
+ f('nom').value=r?r.nom:''; f('prenom').value=r?r.prenom:'';
+ msg.textContent=r?'Vérifiez le nom et le prénom sur la pièce.':'Lecture impossible : reprenez la photo bien à plat, sans reflet, ou saisissez à la main.';
+};
+
+/* Impression */
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const frDate=s=>s.split('-').reverse().join('/');
+function today(){const d=new Date(); d.setMinutes(d.getMinutes()-d.getTimezoneOffset()); return d.toISOString().slice(0,10);}
+f('date').value=today();
+function build(){
+ const v={}; ['nom','prenom','tel','email','lettres','paiement','t1','t2','serie'].forEach(n=>v[n]=esc(f(n).value.trim()));
+ const montant=Number(f('montant').value).toLocaleString('fr-FR',{minimumFractionDigits:2})+' €';
+ let p=document.getElementById('att-print');
+ if(!p){p=document.createElement('div'); p.id='att-print'; document.body.appendChild(p);}
+ /* deux exemplaires identiques, seul le destinataire change */
+ const exemplaire=(qui)=>`<div class="page">
+<p style="text-align:center;margin:0"><img src="logo.png" alt="Masjid Sounnah" style="height:17mm"></p>
+<h1>ATTESTATION DE PARTICIPATION FINANCIÈRE<br>À L’ACQUISITION ET À L’AMÉNAGEMENT DE LA MOSQUÉE ASSUNNAH<br>Romans-sur-Isère</h1>
+<p class="serie"><b>N° de série :</b> ${v.serie}</p>
+<p>Nous, soussignés, membres du bureau de l’<b>Association Culturelle et Islamique de Romans et ses environs</b>, représentés par :</p>
+<ul><li><b>Ahmad Bouzazi</b>, <i>Président</i>,</li></ul>
+<p>certifions avoir reçu une participation financière de la part de :</p>
+<ul>
+<li><b>Nom du contributeur :</b> ${v.nom}</li>
+<li><b>Prénom du contributeur :</b> ${v.prenom}</li>
+<li><b>Numéro de téléphone :</b> ${v.tel}</li>
+<li><b>Email :</b> ${v.email}</li>
+<li><b>Montant de la contribution :</b> ${montant}</li>
+<li><b>Montant de la contribution en lettres :</b> ${v.lettres}</li>
+<li><b>Mode de paiement :</b> ${v.paiement}</li>
+<li><b>Date de la contribution :</b> ${frDate(f('date').value)}</li>
+</ul>
+<p><b><font color="#108a91">Objet de la contribution :</font></b><br>Cette somme est destinée exclusivement à l’acquisition et à l’aménagement de la mosquée <b>Assunnah</b>, située <b>rue Louis Vinay, Romans-sur-Isère</b>, dans le cadre du projet porté par notre association.</p>
+<p><b><font color="#108a91">Engagement :</font></b><br>Nous nous engageons solennellement à utiliser cette somme uniquement pour l’acquisition et l’aménagement de la mosquée précitée. En cas d’échec du projet (non-aboutissement, annulation, ou autre empêchement), nous nous engageons à rembourser intégralement le montant versé, sur demande écrite et justifiée du contributeur.</p>
+<p><b><font color="#108a91">Témoins :</font></b></p>
+<p>1. Nom et prénom : ${v.t1}</p><div class="box"><i>${v.t1}</i></div>
+<p>2. Nom et prénom : ${v.t2}</p><div class="box"><i>${v.t2}</i></div>
+<p><b>Fait à Romans-sur-Isère, le :</b> ${frDate(today())}</p>
+<div class="row"><span>Signature du président :<br><b><i>ACIR</i></b></span><span>Signature du donateur :<br><i>${v.nom} ${v.prenom}</i></span></div>
+<div class="foot"><div>Exemplaire à conserver par ${qui}</div>
+<div style="text-align:center"><b>Association Culturelle et Islamique<br>de Romans et ses environs (ACIR)<br>RNA W263003355<br>62 Av du Maquis 26100 Romans</b></div></div></div>`;
+ p.innerHTML=exemplaire('le donateur')+exemplaire('l’association');
+ return p;
+}
+/* un exemplaire de l'attestation en blocs pour le PDF */
+function blocsPage(page){
+ const blocks=[];
+ for(const el of page.children){
+  if(el.querySelector('img')) blocks.push({t:'logo'});
+  else if(el.tagName==='H1') blocks.push({t:'titre',h:el.innerHTML});
+  else if(el.tagName==='UL') for(const li of el.children) blocks.push({t:'li',h:li.innerHTML});
+  else if(el.classList.contains('box')) blocks.push({t:'box',n:el.textContent.trim()});
+  else if(el.classList.contains('row')) blocks.push({t:'sign',a:'ACIR',d:(f('nom').value+' '+f('prenom').value).trim()});
+  else if(el.classList.contains('foot')) blocks.push({t:'pied',g:el.children[0].innerHTML,d:el.children[1].innerHTML});
+  else blocks.push({t:el.classList.contains('serie')?'serie':'p',h:el.innerHTML});
+ }
+ return blocks;
+}
+/* les deux exemplaires : [donateur, association] */
+const exemplaires=()=>window.fiches&&fiches.actif()?fiches.exemplaires():[...build().children].map(blocsPage);
+function nomFichier(){
+ const type=window.fiches&&fiches.actif()?fiches.type():'Attestation';
+ const num=f({Attestation:'serie',Parrainage:'p_fiche',Souscription:'s_numero'}[type]).value;
+ return [type,f('nom').value,f('prenom').value,f('date').value||today(),num].join(' ').replace(/[\\/:*?"<>|]/g,' ').replace(/\s+/g,' ').trim();
+}
+/* numéro au format WhatsApp : indicatif compris, sans + ni espaces */
+function international(tel){
+ let n=tel.replace(/\(0\)/g,'').replace(/[^\d+]/g,'');
+ if(n.startsWith('+')) n=n.slice(1);
+ else if(n.startsWith('00')) n=n.slice(2);
+ else if(/^0\d{9}$/.test(n)) n='33'+n.slice(1);
+ else return '';
+ return /^\d{8,15}$/.test(n)?n:'';
+}
+form.addEventListener('submit',ev=>{
+ ev.preventDefault();
+ const tel=international(f('tel').value);
+ if(!tel){ alert('Saisissez le numéro WhatsApp du donateur (ex. 06 12 34 56 78 ou +212 6…).'); f('tel').focus(); return; }
+ const [don,asso]=exemplaires();
+ Android.envoyer(JSON.stringify(don),JSON.stringify(asso),nomFichier(),tel,(f('nom').value+' '+f('prenom').value).trim());
+});
+/* appelé par l'application quand l'envoi des deux exemplaires est confirmé */
+window.envoiTermine=()=>document.getElementById('att-new').click();
+document.getElementById('att-pdf').addEventListener('click',()=>{
+ if(!form.reportValidity()) return;
+ const [don,asso]=exemplaires();
+ Android.download(JSON.stringify([...don,{t:'page'},...asso]),nomFichier()+'.pdf');
+});
+document.getElementById('att-new').addEventListener('click',()=>{
+ form.reset(); f('date').value=today(); msg.textContent='';
+ const p=document.getElementById('att-print'); if(p) p.remove();
+ lu='';
+ /* retour en haut pour scanner la pièce suivante */
+ if(window.fiches) fiches.reinit();
+ window.scrollTo({top:0,behavior:'smooth'});
+});
+})();
+</script>
+<script src="fiches.js"></script>
+</body></html>

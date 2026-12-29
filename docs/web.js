@@ -1,0 +1,240 @@
+/* Version web (iPhone) : remplace les fonctions Android par leurs équivalents du navigateur. */
+(function(){
+const msg=()=>document.getElementById('att-msg');
+
+/* ---------- scan : photo puis lecture du texte sur le téléphone (Tesseract) ---------- */
+const TESSERACT='https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js';
+let lecteur=null;
+function charger(src){
+ return new Promise((ok,ko)=>{const s=document.createElement('script'); s.src=src; s.onload=ok; s.onerror=()=>{s.remove(); ko(new Error('réseau'));}; document.head.appendChild(s);});
+}
+async function lire(fichier){
+ msg().textContent='Lecture en cours… (la première fois, comptez une minute)';
+ try{
+  const url=URL.createObjectURL(fichier), img=new Image(); img.src=url; await img.decode();
+  const k=Math.min(1,2000/Math.max(img.width,img.height)), c=document.createElement('canvas');
+  c.width=img.width*k; c.height=img.height*k; c.getContext('2d').drawImage(img,0,0,c.width,c.height);
+  URL.revokeObjectURL(url);
+  if(!window.Tesseract) await charger(TESSERACT);
+  if(!lecteur) lecteur=await Tesseract.createWorker('fra');
+  const {data}=await lecteur.recognize(c);
+  window.received(data.lines.map(l=>({t:l.text.trim(),x:l.bbox.x0,y:l.bbox.y0,r:l.bbox.x1,b:l.bbox.y1})).filter(l=>l.t));
+ }catch(e){
+  msg().textContent='Lecture impossible (vérifiez la connexion) : réessayez ou saisissez à la main.';
+ }
+}
+function scan(){
+ const i=document.createElement('input'); i.type='file'; i.accept='image/*'; i.capture='environment';
+ i.onchange=()=>{ if(i.files[0]) lire(i.files[0]); };
+ i.click();
+}
+
+/* ---------- PDF : mêmes blocs et mêmes positions que sur Android (points, A4) ---------- */
+const L=595, H=842, M=45, ECH=200/72, MARINE='#0d3b4c', OR='#d8a42f';
+const images={};
+function image(src){
+ return images[src]||(images[src]=new Promise((ok,ko)=>{const i=new Image(); i.onload=()=>ok(i); i.onerror=()=>{delete images[src]; ko(new Error(src));}; i.src=src;}));
+}
+const police=(taille,gras,italique,famille='Helvetica, Arial, sans-serif')=>`${italique?'italic ':''}${gras?'bold ':''}${taille}px ${famille}`;
+/* texte avec <b>, <i>, <br> et <font color>, coupé en lignes puis éventuellement justifié */
+function texte(c,html,x,y,taille,largeur,align,style={}){
+ const lignes=[[]]; let largeurLigne=0;
+ const boite=document.createElement('template'); boite.innerHTML=html;
+ (function parcourir(noeud,s){
+  for(const n of noeud.childNodes){
+   if(n.nodeType===3){
+    for(const mot of n.textContent.split(/(\s+)/)){
+     if(!mot) continue;
+     const espace=/^\s+$/.test(mot), t=espace?' ':mot, ligne=lignes[lignes.length-1];
+     c.font=police(taille,s.gras,s.italique);
+     const w=c.measureText(t).width;
+     if(!espace && largeurLigne+w>largeur && ligne.length){ligne.coupee=true; lignes.push([]); largeurLigne=0;}
+     if(espace && !lignes[lignes.length-1].length) continue;
+     lignes[lignes.length-1].push({t,w,espace,...s}); largeurLigne+=w;
+    }
+   }else if(n.nodeName==='BR'){lignes.push([]); largeurLigne=0;}
+   else parcourir(n,{gras:s.gras||n.nodeName==='B',italique:s.italique||n.nodeName==='I',couleur:n.getAttribute('color')||s.couleur});
+  }
+ })(boite.content,{gras:false,italique:false,couleur:'#000',...style});
+ const pas=taille*1.22;
+ lignes.forEach((ligne,i)=>{
+  while(ligne.length && ligne[ligne.length-1].espace) ligne.pop();
+  const total=ligne.reduce((a,m)=>a+m.w,0), trous=ligne.filter(m=>m.espace).length;
+  const plus=align==='left'&&ligne.coupee&&largeur>300&&trous?(largeur-total)/trous:0;
+  let px=x+(align==='center'?(largeur-total)/2:align==='right'?largeur-total:0);
+  for(const m of ligne){
+   c.font=police(taille,m.gras,m.italique); c.fillStyle=m.couleur;
+   c.fillText(m.t,px,y+i*pas+taille*0.92); px+=m.w+(m.espace?plus:0);
+  }
+ });
+ return lignes.length*pas;
+}
+function ajuste(c,t,taille,max,famille,italique){
+ c.font=police(taille,false,italique,famille);
+ const w=c.measureText(t).width;
+ if(w>max) c.font=police(taille*max/w,false,italique,famille);
+}
+async function dessiner(blocs){
+ const pages=[]; let c, y;
+ const nouvelle=()=>{
+  const toile=document.createElement('canvas'); toile.width=Math.round(L*ECH); toile.height=Math.round(H*ECH);
+  c=toile.getContext('2d'); c.fillStyle='#fff'; c.fillRect(0,0,toile.width,toile.height); c.scale(ECH,ECH);
+  pages.push(toile); y=34;
+ };
+ nouvelle();
+ const w=L-2*M;
+ for(const b of blocs){
+  c.textAlign='left';
+  if(b.t==='page') nouvelle();
+  else if(b.t==='fond') c.drawImage(await image(b.img),0,0,L,H);
+  else if(b.t==='txt'){
+   if(b.fond||b.blanc){c.fillStyle=b.blanc?'#fff':'#fbfaf5'; c.fillRect(b.x+1,b.y+1,b.w-2,b.h-2);}
+   ajuste(c,b.v,b.it?14:10.5,b.w-6,b.it?'Georgia, serif':undefined,b.it);
+   c.fillStyle=MARINE; c.textBaseline='middle'; c.fillText(b.v,b.x+3,b.y+b.h/2); c.textBaseline='alphabetic';
+  }else if(b.t==='coche'){
+   c.fillStyle=c.strokeStyle='#000'; c.lineWidth=1.3; c.beginPath();
+   if(b.c==='rond'){c.arc(b.x+b.w/2,b.y+b.w/2,b.w*0.3,0,7); c.fill();}
+   else{c.moveTo(b.x+1,b.y+1); c.lineTo(b.x+b.w-1,b.y+b.w-1); c.moveTo(b.x+b.w-1,b.y+1); c.lineTo(b.x+1,b.y+b.w-1); c.stroke();}
+  }else if(b.t==='logo'){
+   const logo=await image('logo.png'), h=46, lw=h*logo.width/logo.height;
+   c.drawImage(logo,(L-lw)/2,y,lw,h); y+=h+10;
+  }else if(b.t==='serie') texte(c,b.h,L-M-200,24,9.5,200,'right');
+  else if(b.t==='titre'){
+   y+=texte(c,b.h,M,y,11.5,w,'center',{gras:true,couleur:MARINE})+14;
+   c.fillStyle=OR; c.fillRect(L/2-60,y-7.75,120,1.5);
+  }else if(b.t==='li'){
+   texte(c,'•',M+12,y,10.5,10,'left');
+   y+=texte(c,b.h,M+26,y,10.5,w-26,'left')+2;
+  }else if(b.t==='box'){
+   c.strokeStyle='#000'; c.lineWidth=0.8; c.strokeRect(M,y,125,36);
+   if(b.n){ajuste(c,b.n,13,117,'Georgia, serif',true); c.fillStyle=MARINE; c.textAlign='center'; c.fillText(b.n,M+62.5,y+22);}
+   y+=44;
+  }else if(b.t==='sign'){
+   y+=6;
+   texte(c,'Signature du président :',M+20,y,10.5,200,'left');
+   texte(c,'Signature du donateur :',350,y,10.5,200,'left');
+   if(b.a) texte(c,b.a,M+20,y+18,14,200,'left',{gras:true,italique:true});
+   if(b.d) texte(c,b.d.replace(/&/g,'&amp;').replace(/</g,'&lt;'),350,y+18,14,200,'left',{italique:true});
+   y+=60;
+  }else if(b.t==='pied'){
+   const bas=Math.max(H-30,y+48);
+   texte(c,b.g,M,bas-11,8.5,220,'left');
+   texte(c,b.d,L-M-220,bas-44,9,220,'center',{gras:true});
+  }else{ y+=4; y+=texte(c,b.h,M,y,10.5,w,'left')+4; }
+ }
+ return pages;
+}
+/* fichier PDF minimal : une image JPEG par page */
+function pdf(toiles,nom){
+ const morceaux=[], positions=[]; let longueur=0;
+ const ajouter=d=>{const u=typeof d==='string'?Uint8Array.from(d,x=>x.charCodeAt(0)):d; morceaux.push(u); longueur+=u.length;};
+ const objet=(n,dico,flux)=>{
+  positions[n]=longueur; ajouter(`${n} 0 obj\n${dico}\n`);
+  if(flux){ajouter('stream\n'); ajouter(flux); ajouter('\nendstream\n');}
+  ajouter('endobj\n');
+ };
+ ajouter('%PDF-1.4\n');
+ objet(1,'<</Type/Catalog/Pages 2 0 R>>');
+ objet(2,`<</Type/Pages/Count ${toiles.length}/Kids[${toiles.map((_,i)=>(3+3*i)+' 0 R').join(' ')}]>>`);
+ toiles.forEach((t,i)=>{
+  const n=3+3*i, jpeg=Uint8Array.from(atob(t.toDataURL('image/jpeg',0.9).split(',')[1]),x=>x.charCodeAt(0));
+  const trace=`q ${L} 0 0 ${H} 0 0 cm /I Do Q`;
+  objet(n,`<</Type/Page/Parent 2 0 R/MediaBox[0 0 ${L} ${H}]/Resources<</XObject<</I ${n+2} 0 R>>>>/Contents ${n+1} 0 R>>`);
+  objet(n+1,`<</Length ${trace.length}>>`,trace);
+  objet(n+2,`<</Type/XObject/Subtype/Image/Width ${t.width}/Height ${t.height}/ColorSpace/DeviceRGB/BitsPerComponent 8/Filter/DCTDecode/Length ${jpeg.length}>>`,jpeg);
+ });
+ const table=longueur;
+ ajouter(`xref\n0 ${positions.length}\n0000000000 65535 f \n`+positions.slice(1).map(p=>String(p).padStart(10,'0')+' 00000 n \n').join(''));
+ ajouter(`trailer\n<</Size ${positions.length}/Root 1 0 R>>\nstartxref\n${table}\n%%EOF`);
+ return new File(morceaux,nom,{type:'application/pdf'});
+}
+const fabriquer=async(json,nom)=>pdf(await dessiner(JSON.parse(json)),nom);
+
+/* ---------- panneau d'envoi : chaque partage doit partir d'un appui ---------- */
+function panneau(titre){
+ document.getElementById('web-panneau')?.remove();
+ const fond=document.createElement('div'); fond.id='web-panneau';
+ fond.innerHTML='<div><h3></h3><p></p></div>';
+ fond.querySelector('h3').textContent=titre;
+ document.getElementById('att-app').appendChild(fond);
+ const zone=fond.firstChild, info=zone.querySelector('p');
+ return {
+  info:t=>info.textContent=t,
+  bouton(t,action,classe=''){const b=document.createElement('button'); b.type='button'; b.textContent=t; b.className=classe; b.onclick=()=>action(b); zone.appendChild(b); return b;},
+  champ(t,valeur){const i=document.createElement('input'); i.placeholder=t; i.value=valeur; zone.appendChild(i); return i;},
+  fermer:()=>fond.remove()
+ };
+}
+async function partager(fichier,p){
+ if(navigator.canShare&&navigator.canShare({files:[fichier]})){
+  try{ await navigator.share({files:[fichier]}); }catch(e){ if(e.name!=='AbortError') p.info('Partage impossible : '+e.message); }
+  return;
+ }
+ const a=document.createElement('a'); a.href=URL.createObjectURL(fichier); a.download=fichier.name; a.click();
+}
+async function download(json,nom){
+ const p=panneau('PDF'); p.info('Préparation…');
+ try{
+  const fichier=await fabriquer(json,nom);
+  p.info(nom);
+  p.bouton('Enregistrer ou partager',()=>partager(fichier,p));
+ }catch(e){ p.info('Impossible de créer le PDF'); }
+ p.bouton('Fermer',p.fermer,'clair');
+}
+
+const reglage={get(k){try{return localStorage.getItem(k)||'';}catch(e){return '';}},set(k,v){try{localStorage.setItem(k,v);}catch(e){}}};
+function reglerDrive(retour){
+ const p=panneau('Réglage Google Drive');
+ const adresse=p.champ('Adresse du script (https://script.google.com/…)',reglage.get('drive-adresse'));
+ const cle=p.champ('Clé choisie dans le script',reglage.get('drive-cle'));
+ p.bouton('Enregistrer',()=>{reglage.set('drive-adresse',adresse.value.trim()); reglage.set('drive-cle',cle.value.trim()); retour();});
+ p.bouton('Retour',retour,'clair');
+}
+async function deposer(fichier){
+ const pdf64=await new Promise((ok,ko)=>{const r=new FileReader(); r.onload=()=>ok(r.result.split(',')[1]); r.onerror=ko; r.readAsDataURL(fichier);});
+ const r=await fetch(reglage.get('drive-adresse'),{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},
+  body:JSON.stringify({cle:reglage.get('drive-cle'),nom:fichier.name,pdf:pdf64})});
+ return (await r.text()).trim();
+}
+async function envoyer(donateur,association,nom,numero,contact){
+ const attente=panneau('Préparation des documents…');
+ let don,asso;
+ try{
+  don=await fabriquer(donateur,nom+'.pdf');
+  asso=await fabriquer(association,nom+' - association.pdf');
+ }catch(e){ attente.info('Impossible de créer le PDF'); attente.bouton('Fermer',attente.fermer,'clair'); return; }
+
+ function etapeDonateur(){
+  const p=panneau('Étape 1 sur 2 : donateur');
+  p.info('1. « Ouvrir la discussion » et envoyez le message. 2. Revenez ici, « Envoyer le PDF », choisissez WhatsApp puis le donateur (en haut de la liste).');
+  p.bouton('Ouvrir la discussion',()=>window.open('https://wa.me/'+numero+'?text='+encodeURIComponent('Assalamou alaykoum '+contact+', voici votre document ACIR.'),'_blank'));
+  p.bouton('Envoyer le PDF',()=>partager(don,p));
+  p.bouton('Étape suivante',etapeDrive,'or');
+  p.bouton('Annuler',p.fermer,'clair');
+ }
+ function etapeDrive(){
+  const p=panneau('Étape 2 sur 2 : association');
+  p.info('Déposer l’exemplaire de l’association sur Google Drive.');
+  p.bouton('Envoyer sur Drive',async b=>{
+   if(!reglage.get('drive-adresse').startsWith('https://script.google.com/')||!reglage.get('drive-cle')) return reglerDrive(etapeDrive);
+   b.disabled=true; p.info('Envoi en cours…');
+   let reponse;
+   try{ reponse=await deposer(asso); }catch(e){ reponse='Pas de connexion ou adresse incorrecte'; }
+   if(reponse==='OK') return fin();
+   p.info(reponse.startsWith('<')?'Le script refuse l’accès : vérifiez son déploiement':reponse); b.disabled=false;
+  });
+  p.bouton('Réglage Drive',()=>reglerDrive(etapeDrive),'clair');
+  p.bouton('Retour au donateur',etapeDonateur,'clair');
+  p.bouton('Annuler',p.fermer,'clair');
+ }
+ function fin(){
+  const p=panneau('Exemplaire déposé sur Drive');
+  p.info('Le donateur a-t-il bien reçu le sien ?');
+  p.bouton('Oui, nouveau donateur',()=>{p.fermer(); window.envoiTermine();});
+  p.bouton('Non, renvoyer',etapeDonateur,'clair');
+ }
+ etapeDonateur();
+}
+
+window.Android={scan,download,envoyer};
+})();
