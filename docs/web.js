@@ -183,14 +183,51 @@ async function download(json,nom){
 }
 
 const reglage={get(k){try{return localStorage.getItem(k)||'';}catch(e){return '';}},set(k,v){try{localStorage.setItem(k,v);}catch(e){}}};
+/* Lien de réglage : « …/#r=… » contient l'adresse et la clé. La partie après # n'est pas transmise au serveur du site. */
+const lienReglage=()=>location.origin+location.pathname+'#r='+btoa(unescape(encodeURIComponent(JSON.stringify([reglage.get('drive-adresse'),reglage.get('drive-cle')])))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+function appliquer(texte){
+ const code=(String(texte).match(/#r=([\w-]+)/)||[])[1];
+ if(!code) return false;
+ try{
+  const [adresse,cle]=JSON.parse(decodeURIComponent(escape(atob(code.replace(/-/g,'+').replace(/_/g,'/')))));
+  if(!String(adresse).startsWith('https://script.google.com/')||!cle) return false;
+  reglage.set('drive-adresse',adresse); reglage.set('drive-cle',cle); return true;
+ }catch(e){ return false; }
+}
+function partagerReglage(){
+ const p=panneau('Régler un autre téléphone');
+ p.info('Envoyez ce lien en privé, seulement à un bénévole de confiance : il permet de déposer des fichiers dans votre Drive.');
+ p.bouton('Envoyer le lien',async()=>{
+  const lien=lienReglage();
+  try{
+   if(navigator.share) await navigator.share({text:'Attestation ACIR, touchez ce lien une fois pour régler votre téléphone : '+lien});
+   else{ await navigator.clipboard.writeText(lien); p.info('Lien copié.'); }
+  }catch(e){ if(e.name!=='AbortError') p.info('Partage impossible : '+e.message); }
+ });
+ p.bouton('Fermer',p.fermer,'clair');
+}
 function reglerDrive(retour){
  const p=panneau('Réglage Google Drive');
- const adresse=p.champ('Adresse du script (https://script.google.com/…)',reglage.get('drive-adresse'));
- const cle=p.champ('Clé choisie dans le script',reglage.get('drive-cle'));
- p.bouton('Enregistrer',()=>{reglage.set('drive-adresse',adresse.value.trim()); reglage.set('drive-cle',cle.value.trim()); retour();});
+ p.info('Collez le lien de réglage reçu dans le premier champ, puis « Enregistrer ».');
+ const adresse=p.champ('Lien de réglage ou adresse du script',reglage.get('drive-adresse'));
+ const cle=p.champ('Clé (inutile avec un lien)',reglage.get('drive-cle'));
+ p.bouton('Enregistrer',()=>{
+  if(!appliquer(adresse.value)){reglage.set('drive-adresse',adresse.value.trim()); reglage.set('drive-cle',cle.value.trim());}
+  retour();
+ });
+ if(reglage.get('drive-cle')) p.bouton('Régler un autre téléphone',partagerReglage,'clair');
  p.bouton('Retour',retour,'clair');
 }
-const base64=fichier=>new Promise((ok,ko)=>{const r=new FileReader(); r.onload=()=>ok(r.result.split(',')[1]); r.onerror=ko; r.readAsDataURL(fichier);});
+/* à l'ouverture : le lien du bénévole règle le téléphone sans rien afficher et reste dans l'adresse,
+   pour que l'icône de l'écran d'accueil le conserve. « …/#reglage » est réservé au responsable. */
+function ouverture(){
+ if(location.hash==='#reglage'){
+  reglerDrive(()=>document.getElementById('web-panneau').remove());
+  history.replaceState(null,'',location.pathname);
+ }else appliquer(location.hash);
+}
+window.addEventListener('DOMContentLoaded',ouverture);
+window.addEventListener('hashchange',ouverture);const base64=fichier=>new Promise((ok,ko)=>{const r=new FileReader(); r.onload=()=>ok(r.result.split(',')[1]); r.onerror=ko; r.readAsDataURL(fichier);});
 /* les deux exemplaires en une fois ; le script répond « OK <lien du donateur> » */
 async function deposer(asso,don){
  const r=await fetch(reglage.get('drive-adresse'),{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},
@@ -206,7 +243,12 @@ async function deposer(asso,don){
 
  /* Drive part tout seul ; puis un appui ouvre la discussion du donateur, message et lien déjà écrits. */
  async function drive(){
-  if(!reglage.get('drive-adresse').startsWith('https://script.google.com/')||!reglage.get('drive-cle')) return reglerDrive(drive);
+  if(!reglage.get('drive-adresse').startsWith('https://script.google.com/')||!reglage.get('drive-cle')){
+   const r=panneau('Téléphone pas encore prêt');
+   r.info('Fermez, puis ouvrez le lien envoyé par le responsable.');
+   r.bouton('Fermer',r.fermer,'clair');
+   return;
+  }
   const p=panneau('Préparation de l’envoi…');
   let reponse;
   try{ reponse=await deposer(asso,don); }catch(e){ reponse='Pas de connexion ou adresse incorrecte'; }
@@ -216,7 +258,7 @@ async function deposer(asso,don){
   q.info(reponse==='OK'?'Le script Google Drive est l’ancienne version : mettez-le à jour.'
    :reponse.startsWith('<')?'Le script refuse l’accès : vérifiez son déploiement':reponse);
   q.bouton('Réessayer',drive);
-  q.bouton('Changer le réglage',()=>reglerDrive(drive),'clair');
+  if(reponse==='Clé refusée') q.info('Demandez un nouveau lien au responsable.');
   q.bouton('Annuler',q.fermer,'clair');
  }
  function whatsapp(lien){
