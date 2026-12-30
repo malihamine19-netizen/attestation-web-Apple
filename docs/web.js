@@ -190,13 +190,13 @@ function reglerDrive(retour){
  p.bouton('Enregistrer',()=>{reglage.set('drive-adresse',adresse.value.trim()); reglage.set('drive-cle',cle.value.trim()); retour();});
  p.bouton('Retour',retour,'clair');
 }
-async function deposer(fichier){
- const pdf64=await new Promise((ok,ko)=>{const r=new FileReader(); r.onload=()=>ok(r.result.split(',')[1]); r.onerror=ko; r.readAsDataURL(fichier);});
+const base64=fichier=>new Promise((ok,ko)=>{const r=new FileReader(); r.onload=()=>ok(r.result.split(',')[1]); r.onerror=ko; r.readAsDataURL(fichier);});
+/* les deux exemplaires en une fois ; le script répond « OK <lien du donateur> » */
+async function deposer(asso,don){
  const r=await fetch(reglage.get('drive-adresse'),{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},
-  body:JSON.stringify({cle:reglage.get('drive-cle'),nom:fichier.name,pdf:pdf64})});
+  body:JSON.stringify({cle:reglage.get('drive-cle'),nom:asso.name,pdf:await base64(asso),donNom:don.name,donPdf:await base64(don)})});
  return (await r.text()).trim();
-}
-async function envoyer(donateur,association,nom,numero,contact){
+}async function envoyer(donateur,association,nom,numero,contact){
  const attente=panneau('Préparation des documents…');
  let don,asso;
  try{
@@ -204,25 +204,30 @@ async function envoyer(donateur,association,nom,numero,contact){
   asso=await fabriquer(association,nom+' - association.pdf');
  }catch(e){ attente.info('Impossible de créer le PDF'); attente.bouton('Fermer',attente.fermer,'clair'); return; }
 
- /* Drive part tout seul ; il reste un appui pour WhatsApp (imposé par l'iPhone) puis « Terminé ». */
+ /* Drive part tout seul ; puis un appui ouvre la discussion du donateur, message et lien déjà écrits. */
  async function drive(){
   if(!reglage.get('drive-adresse').startsWith('https://script.google.com/')||!reglage.get('drive-cle')) return reglerDrive(drive);
-  const p=panneau('Envoi en cours…');
+  const p=panneau('Préparation de l’envoi…');
   let reponse;
-  try{ reponse=await deposer(asso); }catch(e){ reponse='Pas de connexion ou adresse incorrecte'; }
-  if(reponse==='OK') return donateurPret();
-  const q=panneau('Drive : envoi non effectué');
-  q.info(reponse.startsWith('<')?'Le script refuse l’accès : vérifiez son déploiement':reponse);
+  try{ reponse=await deposer(asso,don); }catch(e){ reponse='Pas de connexion ou adresse incorrecte'; }
+  const lien=(reponse.match(/^OK (https:\/\/\S+)$/)||[])[1];
+  if(lien) return whatsapp(lien);
+  const q=panneau('Envoi non effectué');
+  q.info(reponse==='OK'?'Le script Google Drive est l’ancienne version : mettez-le à jour.'
+   :reponse.startsWith('<')?'Le script refuse l’accès : vérifiez son déploiement':reponse);
   q.bouton('Réessayer',drive);
   q.bouton('Changer le réglage',()=>reglerDrive(drive),'clair');
   q.bouton('Annuler',q.fermer,'clair');
  }
- function donateurPret(){
+ function whatsapp(lien){
   const p=panneau('Envoyer à '+contact);
-  p.info('Choisissez WhatsApp, puis le donateur.');
-  p.bouton('Envoyer le PDF',async()=>{ await partager(don,p); });
-  p.bouton('Terminé, nouveau donateur',()=>{p.fermer(); window.envoiTermine();},'or');
-  p.bouton('Nouveau numéro ? Ouvrir la discussion',()=>window.open('https://wa.me/'+numero+'?text='+encodeURIComponent('Assalamou alaykoum '+contact+', voici votre document ACIR.'),'_blank'),'clair');
+  p.info('WhatsApp s’ouvre avec le message : touchez la flèche d’envoi, puis revenez ici.');
+  const envoi=p.bouton('Envoyer sur WhatsApp',()=>{
+   window.open('https://wa.me/'+numero+'?text='+encodeURIComponent('Assalamou alaykoum '+contact+', voici votre document ACIR : '+lien),'_blank');
+   envoi.textContent='Renvoyer'; envoi.className='clair'; fini.hidden=false;
+  });
+  const fini=p.bouton('Terminé, nouveau donateur',()=>{p.fermer(); window.envoiTermine();},'or');
+  fini.hidden=true;
   p.bouton('Annuler',p.fermer,'clair');
  }
  attente.fermer(); drive();
