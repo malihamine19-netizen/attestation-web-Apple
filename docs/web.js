@@ -1,34 +1,5 @@
 /* Version web (iPhone) : remplace les fonctions Android par leurs équivalents du navigateur. */
 (function(){
-const msg=()=>document.getElementById('att-msg');
-
-/* ---------- scan : photo puis lecture du texte sur le téléphone (Tesseract) ---------- */
-const TESSERACT='https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js';
-let lecteur=null;
-function charger(src){
- return new Promise((ok,ko)=>{const s=document.createElement('script'); s.src=src; s.onload=ok; s.onerror=()=>{s.remove(); ko(new Error('réseau'));}; document.head.appendChild(s);});
-}
-async function lire(fichier){
- msg().textContent='Lecture en cours… (la première fois, comptez une minute)';
- try{
-  const url=URL.createObjectURL(fichier), img=new Image(); img.src=url; await img.decode();
-  const k=Math.min(1,2000/Math.max(img.width,img.height)), c=document.createElement('canvas');
-  c.width=img.width*k; c.height=img.height*k; c.getContext('2d').drawImage(img,0,0,c.width,c.height);
-  URL.revokeObjectURL(url);
-  if(!window.Tesseract) await charger(TESSERACT);
-  if(!lecteur) lecteur=await Tesseract.createWorker('fra');
-  const {data}=await lecteur.recognize(c);
-  window.received(data.lines.map(l=>({t:l.text.trim(),x:l.bbox.x0,y:l.bbox.y0,r:l.bbox.x1,b:l.bbox.y1})).filter(l=>l.t));
- }catch(e){
-  msg().textContent='Lecture impossible (vérifiez la connexion) : réessayez ou saisissez à la main.';
- }
-}
-function scan(){
- const i=document.createElement('input'); i.type='file'; i.accept='image/*'; i.capture='environment';
- i.onchange=()=>{ if(i.files[0]) lire(i.files[0]); };
- i.click();
-}
-
 /* ---------- PDF : mêmes blocs et mêmes positions que sur Android (points, A4) ---------- */
 const L=595, H=842, M=45, ECH=200/72, MARINE='#0d3b4c', OR='#d8a42f';
 const images={};
@@ -165,23 +136,6 @@ function panneau(titre){
   fermer:()=>fond.remove()
  };
 }
-async function partager(fichier,p){
- if(navigator.canShare&&navigator.canShare({files:[fichier]})){
-  try{ await navigator.share({files:[fichier]}); }catch(e){ if(e.name!=='AbortError') p.info('Partage impossible : '+e.message); }
-  return;
- }
- const a=document.createElement('a'); a.href=URL.createObjectURL(fichier); a.download=fichier.name; a.click();
-}
-async function download(json,nom){
- const p=panneau('PDF'); p.info('Préparation…');
- try{
-  const fichier=await fabriquer(json,nom);
-  p.info(nom);
-  p.bouton('Enregistrer ou partager',()=>partager(fichier,p));
- }catch(e){ p.info('Impossible de créer le PDF'); }
- p.bouton('Fermer',p.fermer,'clair');
-}
-
 const reglage={get(k){try{return localStorage.getItem(k)||'';}catch(e){return '';}},set(k,v){try{localStorage.setItem(k,v);}catch(e){}}};
 /* Lien de réglage : « …/#r=… » contient l'adresse et la clé. La partie après # n'est pas transmise au serveur du site. */
 const lienReglage=()=>location.origin+location.pathname+'#r='+btoa(unescape(encodeURIComponent(JSON.stringify([reglage.get('drive-adresse'),reglage.get('drive-cle')])))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
@@ -229,11 +183,39 @@ function ouverture(){
 window.addEventListener('DOMContentLoaded',ouverture);
 window.addEventListener('hashchange',ouverture);const base64=fichier=>new Promise((ok,ko)=>{const r=new FileReader(); r.onload=()=>ok(r.result.split(',')[1]); r.onerror=ko; r.readAsDataURL(fichier);});
 /* les deux exemplaires en une fois ; le script répond « OK <lien du donateur> » */
-async function deposer(asso,don){
+async function deposer(asso,don,prive){
  const r=await fetch(reglage.get('drive-adresse'),{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},
-  body:JSON.stringify({cle:reglage.get('drive-cle'),nom:asso.name,pdf:await base64(asso),donNom:don.name,donPdf:await base64(don)})});
+  body:JSON.stringify({cle:reglage.get('drive-cle'),nom:asso.name,pdf:await base64(asso),donNom:don.name,donPdf:await base64(don),prive})});
  return (await r.text()).trim();
-}async function envoyer(donateur,association,nom,numero,contact){
+}const pret=()=>reglage.get('drive-adresse').startsWith('https://script.google.com/')&&!!reglage.get('drive-cle');
+function pasPret(){
+ const r=panneau('Téléphone pas encore prêt');
+ r.info('Fermez, puis ouvrez le lien envoyé par le responsable.');
+ r.bouton('Fermer',r.fermer,'clair');
+}
+const erreur=reponse=>reponse==='Clé refusée'?'Demandez un nouveau lien au responsable.':reponse.startsWith('<')?'Le script refuse l’accès : vérifiez son déploiement':reponse;
+/* « Enregistrer » : pour un donateur sans WhatsApp, les deux exemplaires vont dans le Drive, sans lien de partage. */
+async function enregistrer(donateur,association,nom){
+ if(!pret()) return pasPret();
+ const p=panneau('Enregistrement…');
+ let reponse;
+ try{
+  const don=await fabriquer(donateur,nom+'.pdf'), asso=await fabriquer(association,nom+' - association.pdf');
+  reponse=await deposer(asso,don,true);
+ }catch(e){ reponse='Pas de connexion ou adresse incorrecte'; }
+ if(/^OK/.test(reponse)){
+  const f=panneau('Enregistré dans le Drive');
+  f.info('Les deux exemplaires sont sauvegardés.');
+  f.bouton('Nouveau donateur',()=>{f.fermer(); window.envoiTermine();},'or');
+  f.bouton('Rester sur ce formulaire',f.fermer,'clair');
+  return;
+ }
+ const q=panneau('Enregistrement non effectué');
+ q.info(erreur(reponse));
+ q.bouton('Réessayer',()=>enregistrer(donateur,association,nom));
+ q.bouton('Annuler',q.fermer,'clair');
+}
+async function envoyer(donateur,association,nom,numero,contact){
  const attente=panneau('Préparation des documents…');
  let don,asso;
  try{
@@ -243,22 +225,15 @@ async function deposer(asso,don){
 
  /* Drive part tout seul ; puis un appui ouvre la discussion du donateur, message et lien déjà écrits. */
  async function drive(){
-  if(!reglage.get('drive-adresse').startsWith('https://script.google.com/')||!reglage.get('drive-cle')){
-   const r=panneau('Téléphone pas encore prêt');
-   r.info('Fermez, puis ouvrez le lien envoyé par le responsable.');
-   r.bouton('Fermer',r.fermer,'clair');
-   return;
-  }
+  if(!pret()) return pasPret();
   const p=panneau('Préparation de l’envoi…');
   let reponse;
   try{ reponse=await deposer(asso,don); }catch(e){ reponse='Pas de connexion ou adresse incorrecte'; }
   const lien=(reponse.match(/^OK (https:\/\/\S+)$/)||[])[1];
   if(lien) return whatsapp(lien);
   const q=panneau('Envoi non effectué');
-  q.info(reponse==='OK'?'Le script Google Drive est l’ancienne version : mettez-le à jour.'
-   :reponse.startsWith('<')?'Le script refuse l’accès : vérifiez son déploiement':reponse);
+  q.info(reponse==='OK'?'Le script Google Drive est l’ancienne version : mettez-le à jour.':erreur(reponse));
   q.bouton('Réessayer',drive);
-  if(reponse==='Clé refusée') q.info('Demandez un nouveau lien au responsable.');
   q.bouton('Annuler',q.fermer,'clair');
  }
  function whatsapp(lien){
@@ -274,5 +249,5 @@ async function deposer(asso,don){
  }
  attente.fermer(); drive();
 }
-window.Android={scan,download,envoyer};
+window.Android={enregistrer,envoyer};
 })();

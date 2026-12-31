@@ -85,7 +85,7 @@ body{margin:0;background:#eef6f6;color:#0d3b4c;font-family:sans-serif;-webkit-ta
 <section class="card nuit"><h2>Document à remplir</h2>
 <label><select id="att-doc"><option value="att">Attestation de participation</option><option value="parr">Parrainage d’un lot</option><option value="fam">Souscription famille 550 €</option></select></label>
 </section>
-<section class="card "><h2><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8V5a2 2 0 0 1 2-2h3M16 3h3a2 2 0 0 1 2 2v3M21 16v3a2 2 0 0 1-2 2h-3M8 21H5a2 2 0 0 1-2-2v-3M7 12h10"/></svg></i>Pièce d’identité</h2>
+<section class="card " hidden><h2><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8V5a2 2 0 0 1 2-2h3M16 3h3a2 2 0 0 1 2 2v3M21 16v3a2 2 0 0 1-2 2h-3M8 21H5a2 2 0 0 1-2-2v-3M7 12h10"/></svg></i>Pièce d’identité</h2>
 <button type="button" id="att-scan"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8V5a2 2 0 0 1 2-2h3M16 3h3a2 2 0 0 1 2 2v3M21 16v3a2 2 0 0 1-2 2h-3M8 21H5a2 2 0 0 1-2-2v-3M7 12h10"/></svg>Scanner la pièce</button>
 <p id="att-msg" role="status"></p>
 </section>
@@ -107,14 +107,14 @@ body{margin:0;background:#eef6f6;color:#0d3b4c;font-family:sans-serif;-webkit-ta
 <label><span>Témoin 2 (nom et prénom)</span><input name="t2"></label>
 </section>
 <button type="submit"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 2L11 13M22 2l-7 20-4-9-9-4z"/></svg>Envoyer</button>
-<button type="button" id="att-pdf"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7 10l5 5 5-5M4 21h16"/></svg>Télécharger le PDF</button>
+<button type="button" id="att-pdf"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3h11l3 3v15H5zM8 3v5h7V3M8 21v-7h8v7"/></svg>Enregistrer</button>
 <button type="button" id="att-new"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg>Nouveau donateur</button>
 </form>
 </main>
 <footer><b>mosquee-romans.fr</b></footer>
 </div>
 
-<script src="web.js?v=5"></script>
+<script src="web.js?v=6"></script>
 <script>
 (function(){
 const form=document.getElementById('att-form'), msg=document.getElementById('att-msg');
@@ -391,7 +391,7 @@ window.envoiTermine=()=>document.getElementById('att-new').click();
 document.getElementById('att-pdf').addEventListener('click',()=>{
  if(!form.reportValidity()) return;
  const [don,asso]=exemplaires();
- Android.download(JSON.stringify([...don,{t:'page'},...asso]),nomFichier()+'.pdf');
+ Android.enregistrer(JSON.stringify(don),JSON.stringify(asso),nomFichier());
 });
 document.getElementById('att-new').addEventListener('click',()=>{
  form.reset(); f('date').value=today(); msg.textContent='';
