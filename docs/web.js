@@ -1,7 +1,7 @@
 /* Version web (iPhone) : remplace les fonctions Android par leurs équivalents du navigateur. */
 (function(){
 /* ---------- PDF : mêmes blocs et mêmes positions que sur Android (points, A4) ---------- */
-const L=595, H=842, M=45, ECH=200/72, MARINE='#0d3b4c', OR='#d8a42f';
+const L=595, H=842, M=45, ECH=140/72, MARINE='#0d3b4c', OR='#d8a42f';
 const images={};
 function image(src){
  return images[src]||(images[src]=new Promise((ok,ko)=>{const i=new Image(); i.onload=()=>ok(i); i.onerror=()=>{delete images[src]; ko(new Error(src));}; i.src=src;}));
@@ -108,7 +108,7 @@ function pdf(toiles,nom){
  objet(1,'<</Type/Catalog/Pages 2 0 R>>');
  objet(2,`<</Type/Pages/Count ${toiles.length}/Kids[${toiles.map((_,i)=>(3+3*i)+' 0 R').join(' ')}]>>`);
  toiles.forEach((t,i)=>{
-  const n=3+3*i, jpeg=Uint8Array.from(atob(t.toDataURL('image/jpeg',0.9).split(',')[1]),x=>x.charCodeAt(0));
+  const n=3+3*i, jpeg=Uint8Array.from(atob(t.toDataURL('image/jpeg',0.72).split(',')[1]),x=>x.charCodeAt(0));
   const trace=`q ${L} 0 0 ${H} 0 0 cm /I Do Q`;
   objet(n,`<</Type/Page/Parent 2 0 R/MediaBox[0 0 ${L} ${H}]/Resources<</XObject<</I ${n+2} 0 R>>>>/Contents ${n+1} 0 R>>`);
   objet(n+1,`<</Length ${trace.length}>>`,trace);
